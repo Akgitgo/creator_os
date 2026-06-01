@@ -91,7 +91,7 @@ export default function AIPage() {
     setLoading(true)
 
     try {
-      const res = await fetch('/api/ai', {
+      const res = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

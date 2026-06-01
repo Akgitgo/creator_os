@@ -88,7 +88,7 @@ export default function BrandsPage() {
   const generateOutreach = async () => {
     setGeneratingOutreach(true)
     try {
-      const res = await fetch('/api/ai', {
+      const res = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -70,12 +70,19 @@ export default function ContentPage() {
   const save = async () => {
     if (!editing.title.trim()) return
     setSaving(true)
+
+    // Remove empty id and timestamps so DB defaults handle them
+    const { id, created_at, updated_at, ...rest } = editing
+    const payload = { ...rest, user_id: userId }
+
     if (isNew) {
-      const { data } = await supabase.from('content_posts').insert({ ...editing, user_id: userId }).select().single()
+      const { data, error } = await supabase.from('content_posts').insert(payload).select().single()
       if (data) setPosts(p => [data, ...p])
+      if (error) console.error(error)
     } else {
-      const { data } = await supabase.from('content_posts').update(editing).eq('id', editing.id).select().single()
+      const { data, error } = await supabase.from('content_posts').update(payload).eq('id', editing.id).select().single()
       if (data) setPosts(p => p.map(x => x.id === data.id ? data : x))
+      if (error) console.error(error)
     }
     setSaving(false)
     setShowForm(false)
@@ -90,7 +97,7 @@ export default function ContentPage() {
   const generateIdea = async () => {
     setAiLoading(true)
     try {
-      const res = await fetch('/api/ai', {
+      const res = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -101,8 +108,9 @@ export default function ContentPage() {
       const data = await res.json()
       if (data.result) {
         try {
-          const parsed = JSON.parse(data.result)
-          setEditing(e => ({ ...e, ...parsed, ai_generated: true }))
+          const parsed = JSON.parse(data.result.replace(/```json|```/g, '').trim())
+          const contentStr = typeof parsed.content === 'string' ? parsed.content : JSON.stringify(parsed.content, null, 2)
+          setEditing(e => ({ ...e, ...parsed, content: contentStr, ai_generated: true }))
         } catch {
           setEditing(e => ({ ...e, description: data.result, ai_generated: true }))
         }

@@ -47,12 +47,19 @@ export default function ScriptsPage() {
   const save = async () => {
     if (!editing.title.trim()) return
     setSaving(true)
+
+    // Remove empty id and timestamps so DB defaults handle them
+    const { id, created_at, updated_at, ...rest } = editing
+    const payload = { ...rest, user_id: userId }
+
     if (isNew) {
-      const { data } = await supabase.from('scripts').insert({ ...editing, user_id: userId }).select().single()
+      const { data, error } = await supabase.from('scripts').insert(payload).select().single()
       if (data) setScripts(p => [data, ...p])
+      if (error) console.error(error)
     } else {
-      const { data } = await supabase.from('scripts').update(editing).eq('id', editing.id).select().single()
+      const { data, error } = await supabase.from('scripts').update(payload).eq('id', editing.id).select().single()
       if (data) setScripts(p => p.map(x => x.id === data.id ? data : x))
+      if (error) console.error(error)
     }
     setSaving(false)
     setShowForm(false)
@@ -79,7 +86,7 @@ export default function ScriptsPage() {
     if (!aiTopic) return
     setAiLoading(true)
     try {
-      const res = await fetch('/api/ai', {
+      const res = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -105,9 +112,9 @@ The script should be conversational, engaging, and optimized for ${aiPlatform}.`
             topic: aiTopic,
             platform: aiPlatform,
             duration_seconds: aiDuration,
-            hook: parsed.hook || null,
-            content: parsed.content || null,
-            call_to_action: parsed.call_to_action || null,
+            hook: Array.isArray(parsed.hook) || typeof parsed.hook === 'object' ? JSON.stringify(parsed.hook) : (parsed.hook || null),
+            content: Array.isArray(parsed.content) || typeof parsed.content === 'object' ? JSON.stringify(parsed.content, null, 2) : (parsed.content || null),
+            call_to_action: Array.isArray(parsed.call_to_action) || typeof parsed.call_to_action === 'object' ? JSON.stringify(parsed.call_to_action) : (parsed.call_to_action || null),
             tags: parsed.tags || [],
             is_ai_generated: true,
           })
